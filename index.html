@@ -1,0 +1,1420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>OrangeShield OTC — Bitcoin L1 Escrow Protocol</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@300;400;600&display=swap" rel="stylesheet"/>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+:root{
+  --btc-orange:#F7931A;
+  --btc-orange-dim:#c4740d;
+  --btc-orange-glow:rgba(247,147,26,0.3);
+  --bg-deep:#04080d;
+  --bg-card:#070e18;
+  --bg-panel:#0a1420;
+  --bg-hover:#0f1d2e;
+  --border:#1a2d42;
+  --border-orange:rgba(247,147,26,0.4);
+  --text-primary:#e8f0f7;
+  --text-secondary:#7a9ab5;
+  --text-muted:#3d5a70;
+  --green:#00d67e;
+  --red:#ff3d5a;
+  --blue:#2196f3;
+  --yellow:#ffd700;
+  --font-display:'Syne',sans-serif;
+  --font-mono:'JetBrains Mono',monospace;
+  --font-code:'Space Mono',monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;background:var(--bg-deep);color:var(--text-primary);font-family:var(--font-display);overflow-x:hidden}
+
+/* ── Matrix Canvas ─────────────────────────────────────────────────────── */
+#matrix-canvas{position:fixed;top:0;left:0;width:100%;height:100%;z-index:0;opacity:0.07;pointer-events:none}
+
+/* ── Layout ─────────────────────────────────────────────────────────────── */
+.app{position:relative;z-index:1;display:flex;flex-direction:column;min-height:100vh}
+.nav{position:fixed;top:0;left:0;right:0;z-index:100;background:rgba(4,8,13,0.92);backdrop-filter:blur(20px);border-bottom:1px solid var(--border);height:64px;display:flex;align-items:center;padding:0 24px;gap:0}
+.nav-logo{display:flex;align-items:center;gap:10px;margin-right:32px;cursor:pointer;text-decoration:none}
+.logo-icon{width:36px;height:36px;background:var(--btc-orange);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800;color:#000;font-family:var(--font-code);box-shadow:0 0 20px var(--btc-orange-glow)}
+.logo-text{font-family:var(--font-display);font-weight:800;font-size:15px;letter-spacing:0.02em;color:var(--text-primary)}
+.logo-sub{font-family:var(--font-mono);font-size:9px;color:var(--btc-orange);letter-spacing:0.15em;text-transform:uppercase}
+.nav-links{display:flex;gap:2px;flex:1}
+.nav-link{padding:6px 12px;border-radius:6px;font-size:12px;font-weight:600;letter-spacing:0.04em;cursor:pointer;color:var(--text-secondary);transition:all 0.2s;text-transform:uppercase;background:none;border:none;font-family:var(--font-display)}
+.nav-link:hover,.nav-link.active{color:var(--btc-orange);background:rgba(247,147,26,0.08)}
+.nav-right{display:flex;align-items:center;gap:12px;margin-left:auto}
+.lang-toggle{background:var(--bg-panel);border:1px solid var(--border);border-radius:6px;padding:4px 10px;font-size:11px;font-family:var(--font-mono);color:var(--text-secondary);cursor:pointer;transition:all 0.2s}
+.lang-toggle:hover{border-color:var(--btc-orange);color:var(--btc-orange)}
+.testnet-badge{background:rgba(33,150,243,0.1);border:1px solid rgba(33,150,243,0.3);border-radius:4px;padding:3px 8px;font-size:10px;font-family:var(--font-mono);color:var(--blue);letter-spacing:0.08em}
+.connect-btn{background:var(--btc-orange);color:#000;border:none;border-radius:8px;padding:8px 16px;font-size:12px;font-weight:700;font-family:var(--font-display);cursor:pointer;transition:all 0.2s;letter-spacing:0.05em}
+.connect-btn:hover{background:#ffa033;box-shadow:0 0 20px var(--btc-orange-glow)}
+.wallet-info{display:flex;align-items:center;gap:8px;background:var(--bg-panel);border:1px solid var(--border-orange);border-radius:8px;padding:6px 12px;cursor:pointer}
+.wallet-dot{width:7px;height:7px;background:var(--green);border-radius:50%;box-shadow:0 0 8px var(--green)}
+.wallet-addr{font-family:var(--font-mono);font-size:11px;color:var(--text-primary)}
+.wallet-bal{font-family:var(--font-mono);font-size:11px;color:var(--btc-orange)}
+
+/* ── Page ──────────────────────────────────────────────────────────────── */
+.main{padding-top:64px;flex:1;max-width:1280px;margin:0 auto;width:100%;padding-left:24px;padding-right:24px}
+.page{display:none;padding:32px 0}
+.page.active{display:block}
+
+/* ── Page Headers ─────────────────────────────────────────────────────── */
+.page-header{margin-bottom:32px}
+.page-title{font-size:28px;font-weight:800;letter-spacing:-0.02em;color:var(--text-primary)}
+.page-title span{color:var(--btc-orange)}
+.page-subtitle{font-family:var(--font-mono);font-size:12px;color:var(--text-secondary);margin-top:6px;letter-spacing:0.04em}
+
+/* ── Stat Cards ──────────────────────────────────────────────────────── */
+.stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:32px}
+.stat-card{background:var(--bg-card);border:1px solid var(--border);border-radius:12px;padding:20px;position:relative;overflow:hidden;transition:border-color 0.2s}
+.stat-card:hover{border-color:var(--border-orange)}
+.stat-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,var(--btc-orange),transparent)}
+.stat-label{font-family:var(--font-mono);font-size:10px;color:var(--text-muted);letter-spacing:0.12em;text-transform:uppercase;margin-bottom:8px}
+.stat-value{font-family:var(--font-mono);font-size:22px;font-weight:700;color:var(--text-primary)}
+.stat-value.orange{color:var(--btc-orange)}
+.stat-value.green{color:var(--green)}
+.stat-sub{font-family:var(--font-mono);font-size:10px;color:var(--text-secondary);margin-top:4px}
+
+/* ── Cards ─────────────────────────────────────────────────────────────── */
+.card{background:var(--bg-card);border:1px solid var(--border);border-radius:12px;padding:24px;margin-bottom:16px}
+.card-title{font-size:13px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:var(--text-secondary);margin-bottom:16px;display:flex;align-items:center;gap:8px}
+.card-title::before{content:'';width:3px;height:14px;background:var(--btc-orange);border-radius:2px}
+
+/* ── Escrow List ─────────────────────────────────────────────────────── */
+.escrow-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:16px}
+.escrow-card{background:var(--bg-card);border:1px solid var(--border);border-radius:12px;padding:20px;cursor:pointer;transition:all 0.2s;position:relative;overflow:hidden}
+.escrow-card:hover{border-color:var(--border-orange);background:var(--bg-hover);transform:translateY(-2px)}
+.escrow-id{font-family:var(--font-mono);font-size:11px;color:var(--btc-orange);letter-spacing:0.08em;margin-bottom:8px}
+.escrow-desc{font-size:13px;color:var(--text-primary);margin-bottom:12px;line-height:1.5}
+.escrow-meta{display:flex;justify-content:space-between;align-items:center}
+.escrow-amount{font-family:var(--font-mono);font-size:14px;font-weight:700;color:var(--text-primary)}
+.status-badge{font-family:var(--font-mono);font-size:9px;padding:3px 8px;border-radius:4px;letter-spacing:0.08em;font-weight:700}
+.status-0{background:rgba(122,154,181,0.1);color:var(--text-secondary);border:1px solid rgba(122,154,181,0.2)}
+.status-1{background:rgba(33,150,243,0.1);color:var(--blue);border:1px solid rgba(33,150,243,0.3)}
+.status-2{background:rgba(0,214,126,0.1);color:var(--green);border:1px solid rgba(0,214,126,0.3)}
+.status-3{background:rgba(255,61,90,0.1);color:var(--red);border:1px solid rgba(255,61,90,0.3)}
+.status-4{background:rgba(247,147,26,0.1);color:var(--btc-orange);border:1px solid var(--border-orange)}
+.status-5,.status-6{background:rgba(255,215,0,0.1);color:var(--yellow);border:1px solid rgba(255,215,0,0.3)}
+
+/* ── Forms ─────────────────────────────────────────────────────────────── */
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.form-group{display:flex;flex-direction:column;gap:6px}
+.form-group.full{grid-column:1/-1}
+.form-label{font-family:var(--font-mono);font-size:10px;color:var(--text-secondary);letter-spacing:0.1em;text-transform:uppercase}
+.form-input{background:var(--bg-panel);border:1px solid var(--border);border-radius:8px;padding:10px 14px;font-family:var(--font-mono);font-size:12px;color:var(--text-primary);outline:none;transition:border-color 0.2s;width:100%}
+.form-input:focus{border-color:var(--btc-orange)}
+.form-input::placeholder{color:var(--text-muted)}
+textarea.form-input{resize:vertical;min-height:80px;font-family:var(--font-mono)}
+.form-hint{font-family:var(--font-mono);font-size:10px;color:var(--text-muted);margin-top:2px}
+
+/* ── Buttons ─────────────────────────────────────────────────────────── */
+.btn{border:none;border-radius:8px;padding:10px 20px;font-family:var(--font-display);font-size:12px;font-weight:700;cursor:pointer;transition:all 0.2s;letter-spacing:0.05em;display:inline-flex;align-items:center;gap:6px}
+.btn-primary{background:var(--btc-orange);color:#000}
+.btn-primary:hover{background:#ffa033;box-shadow:0 0 20px var(--btc-orange-glow)}
+.btn-secondary{background:var(--bg-panel);color:var(--text-primary);border:1px solid var(--border)}
+.btn-secondary:hover{border-color:var(--btc-orange);color:var(--btc-orange)}
+.btn-danger{background:rgba(255,61,90,0.1);color:var(--red);border:1px solid rgba(255,61,90,0.3)}
+.btn-danger:hover{background:rgba(255,61,90,0.2)}
+.btn-success{background:rgba(0,214,126,0.1);color:var(--green);border:1px solid rgba(0,214,126,0.3)}
+.btn-success:hover{background:rgba(0,214,126,0.2)}
+.btn:disabled{opacity:0.4;cursor:not-allowed}
+.btn-lg{padding:14px 28px;font-size:14px}
+.btn-sm{padding:6px 12px;font-size:11px}
+
+/* ── Anti-bot countdown ────────────────────────────────────────────────── */
+.countdown-bar{width:100%;height:3px;background:var(--border);border-radius:2px;overflow:hidden;margin-top:8px;display:none}
+.countdown-fill{height:100%;background:var(--btc-orange);width:0%;transition:width 0.1s linear;border-radius:2px}
+.countdown-bar.active{display:block}
+
+/* ── Milestone Bar ─────────────────────────────────────────────────────── */
+.milestone-track{display:flex;gap:0;margin:24px 0}
+.milestone-step{flex:1;position:relative}
+.milestone-step::before{content:'';position:absolute;top:15px;left:50%;right:-50%;height:2px;background:var(--border);z-index:0}
+.milestone-step:last-child::before{display:none}
+.milestone-dot{width:32px;height:32px;border-radius:50%;border:2px solid var(--border);background:var(--bg-card);display:flex;align-items:center;justify-content:center;position:relative;z-index:1;margin:0 auto;font-family:var(--font-mono);font-size:11px;font-weight:700;cursor:pointer;transition:all 0.3s}
+.milestone-dot.pending{border-color:var(--text-muted);color:var(--text-muted)}
+.milestone-dot.submitted{border-color:var(--blue);color:var(--blue);box-shadow:0 0 12px rgba(33,150,243,0.3)}
+.milestone-dot.approved{border-color:var(--green);background:rgba(0,214,126,0.1);color:var(--green);box-shadow:0 0 12px rgba(0,214,126,0.4)}
+.milestone-dot.disputed{border-color:var(--red);color:var(--red)}
+.milestone-label{text-align:center;font-family:var(--font-mono);font-size:9px;color:var(--text-secondary);margin-top:8px;letter-spacing:0.06em}
+.milestone-pct{text-align:center;font-family:var(--font-mono);font-size:10px;color:var(--btc-orange);margin-top:2px}
+
+/* ── Vote Panel ─────────────────────────────────────────────────────────── */
+.vote-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:16px 0}
+.vote-option{background:var(--bg-panel);border:2px solid var(--border);border-radius:10px;padding:16px;text-align:center;cursor:pointer;transition:all 0.2s}
+.vote-option:hover{border-color:var(--btc-orange)}
+.vote-option.selected.buyer{border-color:var(--red);background:rgba(255,61,90,0.08)}
+.vote-option.selected.seller{border-color:var(--green);background:rgba(0,214,126,0.08)}
+.vote-option.selected.split{border-color:var(--btc-orange);background:rgba(247,147,26,0.08)}
+.vote-icon{font-size:24px;margin-bottom:6px}
+.vote-label{font-family:var(--font-mono);font-size:11px;font-weight:700;letter-spacing:0.06em}
+.vote-desc{font-family:var(--font-mono);font-size:9px;color:var(--text-muted);margin-top:3px}
+
+/* ── Tally ─────────────────────────────────────────────────────────────── */
+.tally-row{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.tally-label{font-family:var(--font-mono);font-size:11px;width:80px;color:var(--text-secondary)}
+.tally-bar-bg{flex:1;height:6px;background:var(--border);border-radius:3px;overflow:hidden}
+.tally-bar-fill{height:100%;border-radius:3px;transition:width 0.6s ease}
+.tally-bar-fill.buyer{background:var(--red)}
+.tally-bar-fill.seller{background:var(--green)}
+.tally-bar-fill.split{background:var(--btc-orange)}
+.tally-count{font-family:var(--font-mono);font-size:11px;color:var(--text-primary);width:20px;text-align:right}
+
+/* ── Staking ─────────────────────────────────────────────────────────── */
+.rep-bar{width:100%;height:8px;background:var(--border);border-radius:4px;overflow:hidden;margin-top:4px}
+.rep-fill{height:100%;background:linear-gradient(90deg,var(--btc-orange),var(--yellow));border-radius:4px;transition:width 0.8s ease}
+.leaderboard-row{display:flex;align-items:center;gap:12px;padding:12px;border-radius:8px;border:1px solid var(--border);margin-bottom:8px;transition:border-color 0.2s}
+.leaderboard-row:hover{border-color:var(--border-orange)}
+.rank-num{font-family:var(--font-mono);font-size:14px;font-weight:700;color:var(--btc-orange);width:28px}
+.arb-addr{font-family:var(--font-mono);font-size:11px;color:var(--text-primary);flex:1;overflow:hidden;text-overflow:ellipsis}
+.arb-stake{font-family:var(--font-mono);font-size:11px;color:var(--text-secondary)}
+.arb-rep{display:flex;flex-direction:column;gap:2px;width:80px}
+.arb-rep-val{font-family:var(--font-mono);font-size:10px;color:var(--yellow);text-align:right}
+
+/* ── Treasury pools ─────────────────────────────────────────────────── */
+.pool-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:24px}
+.pool-card{background:var(--bg-card);border:1px solid var(--border);border-radius:12px;padding:20px;text-align:center;position:relative;overflow:hidden}
+.pool-card.treasury::before{background:linear-gradient(90deg,var(--btc-orange),transparent)}
+.pool-card.insurance::before{background:linear-gradient(90deg,var(--red),transparent)}
+.pool-card.stakers::before{background:linear-gradient(90deg,var(--green),transparent)}
+.pool-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px}
+.pool-icon{font-size:28px;margin-bottom:8px}
+.pool-name{font-family:var(--font-mono);font-size:10px;color:var(--text-secondary);letter-spacing:0.1em;text-transform:uppercase;margin-bottom:6px}
+.pool-value{font-family:var(--font-mono);font-size:20px;font-weight:700;color:var(--text-primary)}
+.pool-sat{font-family:var(--font-mono);font-size:10px;color:var(--text-muted);margin-top:3px}
+
+/* ── Fee distribution donut ─────────────────────────────────────────── */
+.fee-row{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.fee-color{width:10px;height:10px;border-radius:2px}
+.fee-label{font-family:var(--font-mono);font-size:12px;color:var(--text-primary);flex:1}
+.fee-pct{font-family:var(--font-mono);font-size:12px;color:var(--text-secondary)}
+
+/* ── Toast ──────────────────────────────────────────────────────────── */
+.toast-container{position:fixed;bottom:24px;right:24px;z-index:9999;display:flex;flex-direction:column;gap:8px}
+.toast{background:var(--bg-panel);border:1px solid var(--border);border-radius:10px;padding:12px 16px;max-width:320px;display:flex;align-items:flex-start;gap:10px;animation:slideIn 0.3s ease;box-shadow:0 8px 32px rgba(0,0,0,0.4)}
+.toast.success{border-color:rgba(0,214,126,0.4)}
+.toast.error{border-color:rgba(255,61,90,0.4)}
+.toast.info{border-color:var(--border-orange)}
+.toast-icon{font-size:16px;line-height:1}
+.toast-body{flex:1}
+.toast-title{font-size:12px;font-weight:700;color:var(--text-primary);margin-bottom:2px}
+.toast-msg{font-family:var(--font-mono);font-size:10px;color:var(--text-secondary)}
+@keyframes slideIn{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:translateX(0)}}
+
+/* ── Wallet gate overlay ─────────────────────────────────────────────── */
+.wallet-gate{text-align:center;padding:60px 20px;display:none}
+.wallet-gate.show{display:block}
+.wallet-gate-icon{font-size:48px;margin-bottom:16px}
+.wallet-gate-title{font-size:20px;font-weight:700;color:var(--text-primary);margin-bottom:8px}
+.wallet-gate-sub{font-family:var(--font-mono);font-size:12px;color:var(--text-secondary);margin-bottom:24px}
+
+/* ── Escrow detail ──────────────────────────────────────────────────── */
+.detail-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:24px;padding-bottom:24px;border-bottom:1px solid var(--border)}
+.detail-actions{display:flex;gap:8px;flex-wrap:wrap}
+.party-row{display:flex;gap:24px;margin-bottom:16px}
+.party-item{flex:1;background:var(--bg-panel);border:1px solid var(--border);border-radius:8px;padding:12px}
+.party-role{font-family:var(--font-mono);font-size:9px;color:var(--text-muted);letter-spacing:0.1em;text-transform:uppercase;margin-bottom:4px}
+.party-addr{font-family:var(--font-mono);font-size:11px;color:var(--text-primary);word-break:break-all}
+
+/* ── Analytics charts ──────────────────────────────────────────────── */
+.chart-container{position:relative;height:200px}
+.analytics-grid{display:grid;grid-template-columns:2fr 1fr;gap:16px}
+
+/* ── Divider ─────────────────────────────────────────────────────────── */
+.divider{height:1px;background:var(--border);margin:20px 0}
+
+/* ── Arbitrator selector ────────────────────────────────────────────── */
+.arb-selector{display:flex;flex-direction:column;gap:6px}
+.arb-select-item{display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--bg-panel);border:1px solid var(--border);border-radius:6px;cursor:pointer;transition:all 0.2s}
+.arb-select-item:hover,.arb-select-item.selected{border-color:var(--btc-orange)}
+.arb-select-item.selected{background:rgba(247,147,26,0.05)}
+.arb-check{width:16px;height:16px;border:2px solid var(--border);border-radius:3px;display:flex;align-items:center;justify-content:center;font-size:10px;transition:all 0.2s}
+.arb-select-item.selected .arb-check{background:var(--btc-orange);border-color:var(--btc-orange);color:#000}
+.arb-select-addr{font-family:var(--font-mono);font-size:10px;color:var(--text-primary);flex:1;overflow:hidden;text-overflow:ellipsis}
+.arb-select-stake{font-family:var(--font-mono);font-size:10px;color:var(--btc-orange)}
+.arb-select-rep{font-family:var(--font-mono);font-size:9px;color:var(--text-secondary)}
+
+/* ── Scrollbar ──────────────────────────────────────────────────────── */
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-track{background:var(--bg-deep)}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+::-webkit-scrollbar-thumb:hover{background:var(--text-muted)}
+
+/* ── Skeleton ───────────────────────────────────────────────────────── */
+.skeleton{background:linear-gradient(90deg,var(--border) 25%,var(--bg-hover) 50%,var(--border) 75%);background-size:200% 100%;animation:shimmer 1.5s infinite;border-radius:4px}
+@keyframes shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
+
+/* ── Responsive ─────────────────────────────────────────────────────── */
+@media(max-width:900px){
+  .stats-grid{grid-template-columns:repeat(2,1fr)}
+  .form-grid{grid-template-columns:1fr}
+  .analytics-grid{grid-template-columns:1fr}
+  .pool-grid{grid-template-columns:1fr}
+  .nav-links{display:none}
+}
+</style>
+</head>
+<body>
+
+<!-- Matrix Canvas -->
+<canvas id="matrix-canvas"></canvas>
+
+<!-- Toast Container -->
+<div class="toast-container" id="toasts"></div>
+
+<!-- Navigation -->
+<nav class="nav">
+  <div class="nav-logo" onclick="navigate('dashboard')">
+    <div class="logo-icon">₿</div>
+    <div>
+      <div class="logo-text">OrangeShield OTC</div>
+      <div class="logo-sub">Bitcoin L1 Escrow</div>
+    </div>
+  </div>
+  <div class="nav-links">
+    <button class="nav-link active" data-page="dashboard" onclick="navigate('dashboard')" id="nav-dashboard">Dashboard</button>
+    <button class="nav-link" data-page="create-escrow" onclick="navigate('create-escrow')" id="nav-create-escrow">Create Escrow</button>
+    <button class="nav-link" data-page="arbitration" onclick="navigate('arbitration')" id="nav-arbitration">Arbitration</button>
+    <button class="nav-link" data-page="staking" onclick="navigate('staking')" id="nav-staking">Staking</button>
+    <button class="nav-link" data-page="treasury" onclick="navigate('treasury')" id="nav-treasury">Treasury</button>
+    <button class="nav-link" data-page="analytics" onclick="navigate('analytics')" id="nav-analytics">Analytics</button>
+  </div>
+  <div class="nav-right">
+    <span class="testnet-badge">TESTNET</span>
+    <button class="lang-toggle" onclick="toggleLang()">🌐 EN/UA</button>
+    <div id="wallet-display">
+      <button class="connect-btn" onclick="connectWallet()">Connect Wallet</button>
+    </div>
+  </div>
+</nav>
+
+<!-- Main Content -->
+<div class="main">
+
+  <!-- DASHBOARD PAGE -->
+  <div class="page active" id="page-dashboard">
+    <div class="page-header">
+      <div class="page-title"><span>Orange</span>Shield OTC</div>
+      <div class="page-subtitle">// Bitcoin-native OTC Escrow Protocol — OP_NET Testnet</div>
+    </div>
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">Total Volume Locked</div>
+        <div class="stat-value orange" id="stat-tvl">0.000 tBTC</div>
+        <div class="stat-sub">≈ $0 USD</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Active Escrows</div>
+        <div class="stat-value" id="stat-escrows">0</div>
+        <div class="stat-sub">0 in dispute</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Total Staked</div>
+        <div class="stat-value green" id="stat-staked">0.000 tBTC</div>
+        <div class="stat-sub">0 arbitrators</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Protocol Fees Collected</div>
+        <div class="stat-value orange" id="stat-fees">0 sat</div>
+        <div class="stat-sub">2% per escrow</div>
+      </div>
+    </div>
+    <div id="wallet-gate-dashboard" class="wallet-gate show">
+      <div class="wallet-gate-icon">🔐</div>
+      <div class="wallet-gate-title">Connect Your Wallet</div>
+      <div class="wallet-gate-sub">Connect a Bitcoin wallet to view your escrows and interact with the protocol</div>
+      <button class="btn btn-primary btn-lg" onclick="connectWallet()">Connect Wallet</button>
+    </div>
+    <div id="dashboard-content" style="display:none">
+      <div class="card">
+        <div class="card-title">My Escrows</div>
+        <div class="escrow-grid" id="my-escrows-grid"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Recent Protocol Activity</div>
+        <div id="activity-feed"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CREATE ESCROW PAGE -->
+  <div class="page" id="page-create-escrow">
+    <div class="page-header">
+      <div class="page-title">Create <span>Escrow</span></div>
+      <div class="page-subtitle">// Deploy a new milestone-based OTC escrow on OP_NET</div>
+    </div>
+    <div id="wallet-gate-create" class="wallet-gate show">
+      <div class="wallet-gate-icon">🔐</div>
+      <div class="wallet-gate-title">Connect Your Wallet</div>
+      <div class="wallet-gate-sub">Wallet connection required to create escrows</div>
+      <button class="btn btn-primary btn-lg" onclick="connectWallet()">Connect Wallet</button>
+    </div>
+    <div id="create-form-content" style="display:none">
+      <div class="card">
+        <div class="card-title">Deal Parameters</div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label">Buyer Address</label>
+            <input class="form-input" id="input-buyer" placeholder="tb1q..." type="text"/>
+            <div class="form-hint">Bitcoin testnet address of the buyer</div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Seller Address</label>
+            <input class="form-input" id="input-seller" placeholder="tb1q..." type="text"/>
+            <div class="form-hint">Bitcoin testnet address of the seller</div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Total Amount (satoshis)</label>
+            <input class="form-input" id="input-amount" placeholder="100000" type="number" min="100000"/>
+            <div class="form-hint">Minimum 100,000 sat (0.001 tBTC)</div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Number of Milestones</label>
+            <input class="form-input" id="input-milestones" placeholder="1-10" type="number" min="1" max="10" value="3"/>
+            <div class="form-hint">Between 1 and 10 milestone stages</div>
+          </div>
+          <div class="form-group full">
+            <label class="form-label">Deal Description</label>
+            <textarea class="form-input" id="input-desc" placeholder="Describe the goods or services being exchanged..."></textarea>
+          </div>
+          <div class="form-group full">
+            <label class="form-label">IPFS Hash (optional)</label>
+            <input class="form-input" id="input-ipfs" placeholder="Qm..." type="text"/>
+            <div class="form-hint">Pin deal terms to IPFS for immutable reference</div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">Select Arbitrators (5 required)</div>
+        <div class="form-hint" style="margin-bottom:12px;font-family:var(--font-mono);font-size:11px;color:var(--text-secondary)">Choose 5 arbitrators from registered stakers. Higher stake + reputation = more reliable.</div>
+        <div class="arb-selector" id="arb-selector-list"></div>
+        <div style="margin-top:8px;font-family:var(--font-mono);font-size:11px;color:var(--btc-orange)" id="arb-count-display">Selected: 0 / 5</div>
+      </div>
+      <div class="card">
+        <div class="card-title">Milestone Configuration</div>
+        <div id="milestone-config"></div>
+        <button class="btn btn-secondary btn-sm" onclick="updateMilestoneConfig()" style="margin-top:12px">↻ Refresh Milestones</button>
+      </div>
+      <div style="display:flex;gap:12px;align-items:center;margin-top:8px">
+        <button class="btn btn-primary btn-lg" id="create-submit-btn" onclick="submitCreateEscrow()">
+          <span>₿</span> Deploy Escrow Contract
+        </button>
+        <div style="flex:1">
+          <div class="countdown-bar" id="create-countdown">
+            <div class="countdown-fill" id="create-countdown-fill"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ESCROW DETAIL PAGE -->
+  <div class="page" id="page-escrow-detail">
+    <button class="btn btn-secondary btn-sm" onclick="navigate('dashboard')" style="margin-bottom:16px">← Back</button>
+    <div id="escrow-detail-content"></div>
+  </div>
+
+  <!-- ARBITRATION PAGE -->
+  <div class="page" id="page-arbitration">
+    <div class="page-header">
+      <div class="page-title"><span>Arbitration</span> Panel</div>
+      <div class="page-subtitle">// Active 3-of-5 voting sessions for disputed escrows</div>
+    </div>
+    <div id="wallet-gate-arb" class="wallet-gate show">
+      <div class="wallet-gate-icon">⚖️</div>
+      <div class="wallet-gate-title">Connect Your Wallet</div>
+      <div class="wallet-gate-sub">Connect to view and participate in arbitration sessions</div>
+      <button class="btn btn-primary btn-lg" onclick="connectWallet()">Connect Wallet</button>
+    </div>
+    <div id="arbitration-content" style="display:none">
+      <div class="stats-grid" style="grid-template-columns:repeat(3,1fr)">
+        <div class="stat-card"><div class="stat-label">Active Sessions</div><div class="stat-value orange" id="arb-active-count">0</div></div>
+        <div class="stat-card"><div class="stat-label">My Pending Votes</div><div class="stat-value" id="arb-my-votes">0</div></div>
+        <div class="stat-card"><div class="stat-label">Sessions Finalized</div><div class="stat-value green" id="arb-finalized">0</div></div>
+      </div>
+      <div id="arb-sessions"></div>
+    </div>
+  </div>
+
+  <!-- STAKING PAGE -->
+  <div class="page" id="page-staking">
+    <div class="page-header">
+      <div class="page-title">Arbitrator <span>Staking</span></div>
+      <div class="page-subtitle">// Stake tBTC to register as a qualified arbitrator and earn protocol fees</div>
+    </div>
+    <div id="wallet-gate-staking" class="wallet-gate show">
+      <div class="wallet-gate-icon">🥩</div>
+      <div class="wallet-gate-title">Connect Your Wallet</div>
+      <div class="wallet-gate-sub">Connect to stake and manage your arbitrator profile</div>
+      <button class="btn btn-primary btn-lg" onclick="connectWallet()">Connect Wallet</button>
+    </div>
+    <div id="staking-content" style="display:none">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px">
+        <div class="card">
+          <div class="card-title">Your Staking Profile</div>
+          <div id="my-staker-profile">
+            <div style="text-align:center;padding:20px;color:var(--text-muted);font-family:var(--font-mono);font-size:12px">Not registered as arbitrator</div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">Stake / Unstake</div>
+          <div class="form-group" style="margin-bottom:12px">
+            <label class="form-label">Amount (satoshis)</label>
+            <input class="form-input" id="stake-amount-input" placeholder="100000" type="number" min="100000"/>
+            <div class="form-hint">Minimum 100,000 sat · Slashable for non-participation</div>
+          </div>
+          <div style="display:flex;gap:8px">
+            <button class="btn btn-primary" style="flex:1" onclick="doStake()">Stake & Register</button>
+            <button class="btn btn-secondary" style="flex:1" onclick="doUnstake()">Unstake</button>
+          </div>
+          <div class="countdown-bar" id="stake-countdown" style="margin-top:12px">
+            <div class="countdown-fill" id="stake-countdown-fill"></div>
+          </div>
+          <div class="divider"></div>
+          <button class="btn btn-success" style="width:100%" onclick="claimRewards()">Claim Pending Rewards</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">Arbitrator Leaderboard</div>
+        <div id="leaderboard"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TREASURY PAGE -->
+  <div class="page" id="page-treasury">
+    <div class="page-header">
+      <div class="page-title">Protocol <span>Treasury</span></div>
+      <div class="page-subtitle">// Fee distribution pools and protocol health metrics</div>
+    </div>
+    <div class="pool-grid">
+      <div class="pool-card treasury">
+        <div class="pool-icon">🏛</div>
+        <div class="pool-name">Treasury Pool</div>
+        <div class="pool-value" id="treasury-val">—</div>
+        <div class="pool-sat" id="treasury-sat"></div>
+      </div>
+      <div class="pool-card insurance">
+        <div class="pool-icon">🛡</div>
+        <div class="pool-name">Insurance Pool</div>
+        <div class="pool-value" id="insurance-val">—</div>
+        <div class="pool-sat" id="insurance-sat"></div>
+      </div>
+      <div class="pool-card stakers">
+        <div class="pool-icon">🥩</div>
+        <div class="pool-name">Stakers Rewards</div>
+        <div class="pool-value" id="stakers-val">—</div>
+        <div class="pool-sat" id="stakers-sat"></div>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+      <div class="card">
+        <div class="card-title">Fee Distribution Model</div>
+        <div style="margin-bottom:12px;font-family:var(--font-mono);font-size:11px;color:var(--text-secondary)">2% protocol fee on every escrow deposit</div>
+        <div class="fee-row"><div class="fee-color" style="background:var(--btc-orange)"></div><div class="fee-label">Treasury Fund</div><div class="fee-pct">50%</div></div>
+        <div class="fee-row"><div class="fee-color" style="background:var(--green)"></div><div class="fee-label">Arbitrator Stakers</div><div class="fee-pct">30%</div></div>
+        <div class="fee-row"><div class="fee-color" style="background:var(--red)"></div><div class="fee-label">Insurance Pool</div><div class="fee-pct">20%</div></div>
+        <div class="divider"></div>
+        <div style="font-family:var(--font-mono);font-size:10px;color:var(--text-muted);line-height:1.6">
+          Treasury: Emergency fund, protocol growth<br>
+          Stakers: Distributed proportionally by stake × reputation<br>
+          Insurance: Activated if arbitrators fail to perform
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">Protocol Parameters</div>
+        <div id="protocol-params"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ANALYTICS PAGE -->
+  <div class="page" id="page-analytics">
+    <div class="page-header">
+      <div class="page-title">Protocol <span>Analytics</span></div>
+      <div class="page-subtitle">// On-chain metrics and performance dashboard</div>
+    </div>
+    <div class="stats-grid">
+      <div class="stat-card"><div class="stat-label">24h Volume</div><div class="stat-value orange" id="an-vol">0 sat</div></div>
+      <div class="stat-card"><div class="stat-label">Total Escrows</div><div class="stat-value" id="an-total">0</div></div>
+      <div class="stat-card"><div class="stat-label">Success Rate</div><div class="stat-value green" id="an-success">0%</div></div>
+      <div class="stat-card"><div class="stat-label">Avg Resolution</div><div class="stat-value" id="an-avg">0h</div></div>
+    </div>
+    <div class="analytics-grid">
+      <div class="card">
+        <div class="card-title">Volume Over Time</div>
+        <div class="chart-container"><canvas id="volume-chart"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Escrow Status Breakdown</div>
+        <div class="chart-container"><canvas id="status-chart"></canvas></div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <div class="card-title">Top Arbitrators by Performance</div>
+      <div id="analytics-top-arbs"></div>
+    </div>
+  </div>
+
+</div><!-- /main -->
+
+<script>
+// ══════════════════════════════════════════════════════════════════
+//  OrangeShield OTC — Frontend Application
+// ══════════════════════════════════════════════════════════════════
+
+// ─── State ──────────────────────────────────────────────────────────────
+const state = {
+  wallet: { connected: false, address: null, balance: 0n, network: null },
+  currentPage: 'dashboard',
+  lang: 'en',
+  selectedArbs: [],
+  escrows: [],
+  arbitrators: [],
+  pools: { treasury: 0n, insurance: 0n, stakers: 0n },
+  myStaker: null,
+  arbSessions: [],
+  antiBotCooldown: false,
+};
+
+// ─── i18n ───────────────────────────────────────────────────────────────
+const T = {
+  en: {
+    connectWallet: 'Connect Wallet',
+    dashboard: 'Dashboard',
+    createEscrow: 'Create Escrow',
+    walletRequired: 'Connect your wallet to continue',
+    antiBotWait: 'Anti-bot delay: please wait 5 seconds...',
+    txSubmitted: 'Transaction submitted',
+    stakeSuccess: 'Stake registered on-chain',
+    voteSuccess: 'Vote cast on-chain',
+    milestoneApproved: 'Milestone approved & funds released',
+    escrowCreated: 'Escrow deployed successfully',
+    noWallet: 'No Bitcoin wallet detected',
+    minStake: 'Minimum stake: 100,000 sat (0.001 tBTC)',
+    disputeOpened: 'Dispute initiated — escrow frozen',
+    refundClaimed: 'Refund request submitted',
+    cancelRequested: 'Mutual cancel request sent',
+    voteRecorded: 'Vote recorded on-chain',
+  },
+  uk: {
+    connectWallet: 'Підключити Гаманець',
+    dashboard: 'Панель',
+    createEscrow: 'Створити Ескроу',
+    walletRequired: "Підключіть гаманець для продовження",
+    antiBotWait: 'Затримка: зачекайте 5 секунд...',
+    txSubmitted: 'Транзакцію надіслано',
+    stakeSuccess: 'Стейк зареєстровано',
+    voteSuccess: 'Голос подано',
+    milestoneApproved: 'Етап затверджено, кошти вивільнено',
+    escrowCreated: 'Ескроу розгорнуто',
+    noWallet: 'Bitcoin гаманець не знайдено',
+    minStake: 'Мінімум: 100,000 sat (0.001 tBTC)',
+    disputeOpened: 'Спір відкрито — ескроу заморожено',
+    refundClaimed: 'Запит на повернення надіслано',
+    cancelRequested: 'Запит скасування надіслано',
+    voteRecorded: 'Голос зафіксовано в блокчейні',
+  }
+};
+const t = (key) => T[state.lang][key] || T.en[key] || key;
+
+// ─── Audio Effects ───────────────────────────────────────────────────────
+function playSound(type) {
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const sounds = {
+    milestone: () => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(523, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(1047, ctx.currentTime + 0.15);
+      gain.gain.setValueAtTime(0.3, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4);
+      osc.start(); osc.stop(ctx.currentTime + 0.4);
+    },
+    vote: () => {
+      [440, 550, 660].forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.2, ctx.currentTime + i * 0.1);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.1 + 0.2);
+        osc.start(ctx.currentTime + i * 0.1);
+        osc.stop(ctx.currentTime + i * 0.1 + 0.2);
+      });
+    },
+    complete: () => {
+      [523, 659, 784, 1047].forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.25, ctx.currentTime + i * 0.12);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.12 + 0.3);
+        osc.start(ctx.currentTime + i * 0.12);
+        osc.stop(ctx.currentTime + i * 0.12 + 0.35);
+      });
+    },
+    error: () => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(220, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(110, ctx.currentTime + 0.3);
+      gain.gain.setValueAtTime(0.2, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.3);
+      osc.start(); osc.stop(ctx.currentTime + 0.3);
+    }
+  };
+  try { sounds[type]?.(); } catch(e) {}
+}
+
+// ─── Matrix Background ───────────────────────────────────────────────────
+(function initMatrix() {
+  const canvas = document.getElementById('matrix-canvas');
+  const ctx = canvas.getContext('2d');
+  const chars = '₿SAT0123456789ABCDEF01ESCROW_OP_NET_BTC_HASH';
+  let cols;
+  const drops = [];
+  function resize() {
+    canvas.width  = window.innerWidth;
+    canvas.height = window.innerHeight;
+    cols = Math.floor(canvas.width / 18);
+    drops.length = 0;
+    for (let i = 0; i < cols; i++) drops[i] = Math.random() * -100;
+  }
+  window.addEventListener('resize', resize);
+  resize();
+  setInterval(() => {
+    ctx.fillStyle = 'rgba(4,8,13,0.05)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#F7931A';
+    ctx.font = '13px JetBrains Mono,monospace';
+    for (let i = 0; i < cols; i++) {
+      const ch = chars[Math.floor(Math.random() * chars.length)];
+      ctx.fillText(ch, i * 18, drops[i] * 18);
+      if (drops[i] * 18 > canvas.height && Math.random() > 0.975) drops[i] = 0;
+      drops[i]++;
+    }
+  }, 55);
+})();
+
+// ─── Navigation ──────────────────────────────────────────────────────────
+function navigate(page, data) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+  state.currentPage = page;
+  const pageEl = document.getElementById('page-' + (page === 'escrow-detail' ? 'escrow-detail' : page));
+  if (pageEl) pageEl.classList.add('active');
+  const navEl = document.getElementById('nav-' + page);
+  if (navEl) navEl.classList.add('active');
+  // Trigger page-specific load
+  const loaders = {
+    'dashboard':      loadDashboard,
+    'create-escrow':  loadCreateEscrow,
+    'arbitration':    loadArbitration,
+    'staking':        loadStaking,
+    'treasury':       loadTreasury,
+    'analytics':      loadAnalytics,
+    'escrow-detail':  () => loadEscrowDetail(data),
+  };
+  loaders[page]?.();
+}
+
+// ─── Wallet ───────────────────────────────────────────────────────────────
+async function connectWallet() {
+  toast('info', 'Connecting wallet...', 'Requesting access from Bitcoin wallet');
+  await sleep(800);
+  // Mock connection
+  state.wallet = {
+    connected: true,
+    address: 'tb1qmock7e5st3abc123orangeshield4xdef56',
+    balance: BigInt(50_000_000),
+    network: 'testnet',
+  };
+  updateWalletUI();
+  showWalletContent();
+  toast('success', 'Wallet Connected', `${fmtAddr(state.wallet.address)} — ${fmtSat(state.wallet.balance)} tBTC`);
+  loadDashboardData();
+}
+
+function updateWalletUI() {
+  const el = document.getElementById('wallet-display');
+  if (state.wallet.connected) {
+    el.innerHTML = `<div class="wallet-info" onclick="disconnectWallet()">
+      <div class="wallet-dot"></div>
+      <span class="wallet-addr">${fmtAddr(state.wallet.address)}</span>
+      <span class="wallet-bal">${fmtBTC(state.wallet.balance)} tBTC</span>
+    </div>`;
+  } else {
+    el.innerHTML = `<button class="connect-btn" onclick="connectWallet()">Connect Wallet</button>`;
+  }
+}
+
+function disconnectWallet() {
+  state.wallet = { connected: false, address: null, balance: 0n, network: null };
+  updateWalletUI();
+  hideWalletContent();
+  toast('info', 'Wallet Disconnected', 'Connect wallet to interact with the protocol');
+}
+
+function showWalletContent() {
+  document.querySelectorAll('.wallet-gate').forEach(g => g.classList.remove('show'));
+  document.getElementById('dashboard-content').style.display = 'block';
+  document.getElementById('create-form-content').style.display = 'block';
+  document.getElementById('arbitration-content').style.display = 'block';
+  document.getElementById('staking-content').style.display = 'block';
+}
+
+function hideWalletContent() {
+  document.querySelectorAll('.wallet-gate').forEach(g => g.classList.add('show'));
+  document.getElementById('dashboard-content').style.display = 'none';
+  document.getElementById('create-form-content').style.display = 'none';
+  document.getElementById('arbitration-content').style.display = 'none';
+  document.getElementById('staking-content').style.display = 'none';
+}
+
+// ─── Anti-bot countdown ───────────────────────────────────────────────────
+function runAntiBot(barId, fillId, callback) {
+  if (state.antiBotCooldown) {
+    toast('info', 'Anti-bot delay', t('antiBotWait'));
+    return;
+  }
+  state.antiBotCooldown = true;
+  const bar  = document.getElementById(barId);
+  const fill = document.getElementById(fillId);
+  if (bar) bar.classList.add('active');
+  let pct = 0;
+  const iv = setInterval(() => {
+    pct += 2;
+    if (fill) fill.style.width = pct + '%';
+    if (pct >= 100) {
+      clearInterval(iv);
+      if (bar) bar.classList.remove('active');
+      if (fill) fill.style.width = '0%';
+      state.antiBotCooldown = false;
+      callback();
+    }
+  }, 100); // 5 seconds total
+}
+
+// ─── Dashboard ────────────────────────────────────────────────────────────
+async function loadDashboard() {
+  if (!state.wallet.connected) return;
+  loadDashboardData();
+}
+
+async function loadDashboardData() {
+  // Simulate loading stats
+  await sleep(400);
+  document.getElementById('stat-tvl').textContent    = '0.752 tBTC';
+  document.getElementById('stat-escrows').textContent = '14';
+  document.getElementById('stat-staked').textContent  = '0.128 tBTC';
+  document.getElementById('stat-fees').textContent    = '150,400 sat';
+
+  // Load mock escrows
+  state.escrows = [
+    { escrowId: 'ESC-A1B2C3D4', buyer: state.wallet.address, seller: 'tb1qseller...xdef56', totalAmount: BigInt(5_000_000), status: 2, description: 'Software development — Bitcoin wallet integration', milestoneCount: 3 },
+    { escrowId: 'ESC-E5F6G7H8', buyer: 'tb1qbuyer2...ef1234', seller: state.wallet.address, totalAmount: BigInt(10_000_000), status: 3, description: 'NFT collection artwork — 100 unique designs', milestoneCount: 5 },
+    { escrowId: 'ESC-X9Y0Z1W2', buyer: state.wallet.address, seller: 'tb1qseller3...ab89', totalAmount: BigInt(2_500_000), status: 1, description: 'Smart contract audit services', milestoneCount: 2 },
+  ];
+  renderEscrowGrid();
+  renderActivityFeed();
+}
+
+function renderEscrowGrid() {
+  const el   = document.getElementById('my-escrows-grid');
+  const statLabels = ['CREATED','FUNDED','IN PROGRESS','DISPUTED','RESOLVED','CANCELLED','REFUNDED'];
+  el.innerHTML = state.escrows.map(e => `
+    <div class="escrow-card" onclick="navigate('escrow-detail','${e.escrowId}')">
+      <div class="escrow-id">${e.escrowId}</div>
+      <div class="escrow-desc">${e.description}</div>
+      <div class="escrow-meta">
+        <div class="escrow-amount">${fmtBTC(e.totalAmount)} tBTC</div>
+        <div class="status-badge status-${e.status}">${statLabels[e.status]}</div>
+      </div>
+      <div style="margin-top:8px;font-family:var(--font-mono);font-size:10px;color:var(--text-muted)">${e.milestoneCount} milestone${e.milestoneCount>1?'s':''} · ${e.buyer === state.wallet.address ? 'BUYER' : 'SELLER'}</div>
+    </div>
+  `).join('');
+}
+
+function renderActivityFeed() {
+  const events = [
+    { type: 'success', time: '2m ago',  msg: 'ESC-A1B2C3D4 · Milestone 2 approved · +1,633,333 sat released' },
+    { type: 'info',    time: '1h ago',  msg: 'ESC-E5F6G7H8 · Dispute initiated by buyer' },
+    { type: 'info',    time: '3h ago',  msg: 'New arbitrator registered · Stake: 0.05 tBTC' },
+    { type: 'success', time: '6h ago',  msg: 'ESC-B3C4D5E6 · Escrow resolved · Seller wins 8.0 tBTC' },
+    { type: 'info',    time: '12h ago', msg: 'Protocol fees distributed · 3 pools updated' },
+  ];
+  document.getElementById('activity-feed').innerHTML = events.map(ev => `
+    <div style="display:flex;align-items:center;gap:12px;padding:10px;border-bottom:1px solid var(--border)">
+      <div style="width:6px;height:6px;border-radius:50%;background:${ev.type==='success'?'var(--green)':'var(--blue)'}"></div>
+      <div style="font-family:var(--font-mono);font-size:11px;color:var(--text-primary);flex:1">${ev.msg}</div>
+      <div style="font-family:var(--font-mono);font-size:10px;color:var(--text-muted)">${ev.time}</div>
+    </div>
+  `).join('');
+}
+
+// ─── Escrow Detail ────────────────────────────────────────────────────────
+function loadEscrowDetail(escrowId) {
+  const escrow = state.escrows.find(e => e.escrowId === escrowId);
+  if (!escrow) return;
+  const statLabels  = ['CREATED','FUNDED','IN PROGRESS','DISPUTED','RESOLVED','CANCELLED','REFUNDED'];
+  const isBuyer     = escrow.buyer === state.wallet.address;
+  const milestones  = [
+    { title: 'Project Setup & Architecture', pct: 20, status: 'approved' },
+    { title: 'Core Implementation',          pct: 50, status: 'submitted' },
+    { title: 'Testing & Delivery',           pct: 30, status: 'pending' },
+  ].slice(0, escrow.milestoneCount);
+
+  document.getElementById('escrow-detail-content').innerHTML = `
+    <div class="detail-header">
+      <div>
+        <div style="font-family:var(--font-mono);font-size:13px;color:var(--btc-orange);margin-bottom:4px">${escrow.escrowId}</div>
+        <div style="font-size:20px;font-weight:800;margin-bottom:6px">${escrow.description}</div>
+        <div class="status-badge status-${escrow.status}" style="display:inline-block">${statLabels[escrow.status]}</div>
+      </div>
+      <div>
+        <div style="font-family:var(--font-mono);font-size:24px;font-weight:700;color:var(--btc-orange);text-align:right">${fmtBTC(escrow.totalAmount)} tBTC</div>
+        <div style="font-family:var(--font-mono);font-size:10px;color:var(--text-secondary);text-align:right">${Number(escrow.totalAmount).toLocaleString()} sat</div>
+      </div>
+    </div>
+    <div class="party-row">
+      <div class="party-item">
+        <div class="party-role">Buyer</div>
+        <div class="party-addr">${escrow.buyer}</div>
+        ${escrow.buyer === state.wallet.address ? '<div style="font-family:var(--font-mono);font-size:9px;color:var(--btc-orange);margin-top:4px">YOU</div>' : ''}
+      </div>
+      <div class="party-item">
+        <div class="party-role">Seller</div>
+        <div class="party-addr">${escrow.seller}</div>
+        ${escrow.seller === state.wallet.address ? '<div style="font-family:var(--font-mono);font-size:9px;color:var(--btc-orange);margin-top:4px">YOU</div>' : ''}
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">Milestone Progress</div>
+      <div class="milestone-track">
+        ${milestones.map((m, i) => `
+          <div class="milestone-step">
+            <div class="milestone-dot ${m.status}" title="${m.title}">${i+1}</div>
+            <div class="milestone-label">${m.title.split(' ')[0]}</div>
+            <div class="milestone-pct">${m.pct}%</div>
+          </div>
+        `).join('')}
+      </div>
+      ${milestones.map((m, i) => `
+        <div style="background:var(--bg-panel);border:1px solid var(--border);border-radius:8px;padding:12px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center">
+          <div>
+            <div style="font-size:12px;font-weight:600;margin-bottom:2px">${m.title}</div>
+            <div style="font-family:var(--font-mono);font-size:10px;color:var(--text-secondary)">Release: ${m.pct}% · ${Math.floor(Number(escrow.totalAmount) * m.pct / 100).toLocaleString()} sat</div>
+          </div>
+          <div style="display:flex;gap:6px;align-items:center">
+            <div class="status-badge ${m.status==='approved'?'status-4':m.status==='submitted'?'status-1':'status-0'}">${m.status.toUpperCase()}</div>
+            ${m.status === 'submitted' && isBuyer ? `<button class="btn btn-success btn-sm" onclick="approveMilestone('${escrow.escrowId}',${i})">Approve</button>` : ''}
+            ${m.status === 'pending' && !isBuyer ? `<button class="btn btn-primary btn-sm" onclick="submitMilestone('${escrow.escrowId}',${i})">Submit</button>` : ''}
+          </div>
+        </div>
+      `).join('')}
+    </div>
+    <div class="detail-actions">
+      ${escrow.status === 2 || escrow.status === 1 ? `<button class="btn btn-danger" onclick="openDispute('${escrow.escrowId}')">⚡ Open Dispute</button>` : ''}
+      ${escrow.status !== 3 && escrow.status !== 4 && escrow.status !== 5 && escrow.status !== 6 ? `<button class="btn btn-secondary" onclick="mutualCancel('${escrow.escrowId}')">✕ Request Mutual Cancel</button>` : ''}
+      ${isBuyer && escrow.status === 2 ? `<button class="btn btn-secondary" onclick="claimTimeout('${escrow.escrowId}')">⏱ Claim Timeout Refund</button>` : ''}
+    </div>
+  `;
+}
+
+// ─── Create Escrow ────────────────────────────────────────────────────────
+async function loadCreateEscrow() {
+  if (!state.wallet.connected) return;
+  // Set buyer to current wallet
+  document.getElementById('input-buyer').value = state.wallet.address;
+  // Load arbitrators
+  state.arbitrators = [
+    { address: 'tb1qarb1_0000000000000000000000000000000', stakedAmount: BigInt(5_000_000), reputation: 9500, casesHandled: 48, isActive: true },
+    { address: 'tb1qarb2_0000000000000000000000000000000', stakedAmount: BigInt(3_200_000), reputation: 8800, casesHandled: 32, isActive: true },
+    { address: 'tb1qarb3_0000000000000000000000000000000', stakedAmount: BigInt(2_000_000), reputation: 7200, casesHandled: 21, isActive: true },
+    { address: 'tb1qarb4_0000000000000000000000000000000', stakedAmount: BigInt(1_500_000), reputation: 6100, casesHandled: 14, isActive: true },
+    { address: 'tb1qarb5_0000000000000000000000000000000', stakedAmount: BigInt(1_000_000), reputation: 4500, casesHandled:  9, isActive: true },
+    { address: 'tb1qarb6_0000000000000000000000000000000', stakedAmount: BigInt(800_000),   reputation: 3200, casesHandled:  5, isActive: true },
+  ];
+  renderArbSelector();
+  updateMilestoneConfig();
+}
+
+function renderArbSelector() {
+  const el = document.getElementById('arb-selector-list');
+  el.innerHTML = state.arbitrators.map(a => `
+    <div class="arb-select-item ${state.selectedArbs.includes(a.address) ? 'selected' : ''}" onclick="toggleArb('${a.address}')">
+      <div class="arb-check">${state.selectedArbs.includes(a.address) ? '✓' : ''}</div>
+      <div class="arb-select-addr">${a.address}</div>
+      <div class="arb-select-stake">${fmtBTC(a.stakedAmount)} tBTC</div>
+      <div class="arb-select-rep">Rep: ${a.reputation}</div>
+    </div>
+  `).join('');
+  document.getElementById('arb-count-display').textContent = `Selected: ${state.selectedArbs.length} / 5`;
+}
+
+function toggleArb(addr) {
+  if (state.selectedArbs.includes(addr)) {
+    state.selectedArbs = state.selectedArbs.filter(a => a !== addr);
+  } else if (state.selectedArbs.length < 5) {
+    state.selectedArbs.push(addr);
+  } else {
+    toast('info', 'Limit reached', 'Exactly 5 arbitrators required. Deselect one first.');
+    return;
+  }
+  renderArbSelector();
+}
+
+function updateMilestoneConfig() {
+  const n = parseInt(document.getElementById('input-milestones')?.value || '3');
+  const el = document.getElementById('milestone-config');
+  let html = '<div class="form-grid">';
+  for (let i = 0; i < n; i++) {
+    html += `
+      <div class="form-group">
+        <label class="form-label">Milestone ${i+1} Title</label>
+        <input class="form-input" id="ms-title-${i}" placeholder="Milestone ${i+1}" value="Milestone ${i+1}"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Release % (${Math.floor(100/n)} default)</label>
+        <input class="form-input" id="ms-pct-${i}" type="number" min="1" max="100" value="${i === n-1 ? 100 - Math.floor(100/n)*(n-1) : Math.floor(100/n)}"/>
+      </div>
+    `;
+  }
+  html += '</div>';
+  html += `<div style="font-family:var(--font-mono);font-size:10px;color:var(--text-muted);margin-top:8px">⚠ All release percentages must sum to exactly 100%</div>`;
+  el.innerHTML = html;
+}
+
+async function submitCreateEscrow() {
+  if (!state.wallet.connected) {
+    toast('error', 'Wallet required', t('walletRequired'));
+    return;
+  }
+  if (state.selectedArbs.length !== 5) {
+    toast('error', 'Invalid', 'Exactly 5 arbitrators required');
+    return;
+  }
+  const amount = parseInt(document.getElementById('input-amount').value);
+  if (!amount || amount < 100000) {
+    toast('error', 'Invalid amount', 'Minimum 100,000 sat required');
+    return;
+  }
+  runAntiBot('create-countdown', 'create-countdown-fill', async () => {
+    toast('info', 'Deploying...', 'Signing transaction with your wallet');
+    await sleep(1200);
+    const newId = 'ESC-' + Math.random().toString(36).slice(2,10).toUpperCase();
+    state.escrows.unshift({
+      escrowId: newId,
+      buyer: document.getElementById('input-buyer').value,
+      seller: document.getElementById('input-seller').value,
+      totalAmount: BigInt(amount),
+      status: 0,
+      description: document.getElementById('input-desc').value || 'New escrow',
+      milestoneCount: parseInt(document.getElementById('input-milestones').value) || 3,
+    });
+    playSound('complete');
+    toast('success', t('escrowCreated'), `ID: ${newId}`);
+    await sleep(500);
+    navigate('dashboard');
+  });
+}
+
+// ─── Escrow Actions ───────────────────────────────────────────────────────
+async function approveMilestone(escrowId, index) {
+  runAntiBot('', '', async () => {
+    toast('info', 'Processing...', 'Approving milestone on-chain');
+    await sleep(900);
+    playSound('milestone');
+    toast('success', t('milestoneApproved'), `Milestone ${index + 1} approved`);
+    loadEscrowDetail(escrowId);
+  });
+}
+
+async function submitMilestone(escrowId, index) {
+  toast('info', 'Submitting...', 'Marking milestone as complete');
+  await sleep(900);
+  toast('success', 'Work submitted', `Awaiting buyer approval for milestone ${index + 1}`);
+  loadEscrowDetail(escrowId);
+}
+
+async function openDispute(escrowId) {
+  toast('info', 'Opening dispute...', 'Freezing escrow and notifying arbitrators');
+  await sleep(1000);
+  const e = state.escrows.find(x => x.escrowId === escrowId);
+  if (e) e.status = 3;
+  playSound('error');
+  toast('success', t('disputeOpened'), `Escrow ${escrowId} frozen`);
+  loadEscrowDetail(escrowId);
+}
+
+async function mutualCancel(escrowId) {
+  toast('info', 'Request sent', t('cancelRequested'));
+}
+
+async function claimTimeout(escrowId) {
+  toast('info', 'Checking timeout...', 'Verifying seller inactivity window');
+  await sleep(800);
+  toast('success', t('refundClaimed'), 'Awaiting on-chain confirmation');
+}
+
+// ─── Arbitration ──────────────────────────────────────────────────────────
+let selectedVote = null;
+
+async function loadArbitration() {
+  if (!state.wallet.connected) return;
+  document.getElementById('arb-active-count').textContent = '2';
+  document.getElementById('arb-my-votes').textContent = '1';
+  document.getElementById('arb-finalized').textContent = '47';
+
+  const sessions = [
+    { sessionId: 'ARB-DIS-E5F6G7H8-1700000000', escrowId: 'ESC-E5F6G7H8', deadline: Date.now() + 86400000 * 2, buyerVotes: 2, sellerVotes: 1, splitVotes: 0, status: 'VOTING' },
+    { sessionId: 'ARB-DIS-K9L0M1N2-1700000001', escrowId: 'ESC-K9L0M1N2', deadline: Date.now() + 86400000,     buyerVotes: 1, sellerVotes: 2, splitVotes: 1, status: 'VOTING' },
+  ];
+  state.arbSessions = sessions;
+
+  document.getElementById('arb-sessions').innerHTML = sessions.map(s => `
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px">
+        <div>
+          <div style="font-family:var(--font-mono);font-size:11px;color:var(--btc-orange);margin-bottom:4px">${s.sessionId}</div>
+          <div style="font-size:14px;font-weight:700">Escrow: ${s.escrowId}</div>
+        </div>
+        <div>
+          <div style="font-family:var(--font-mono);font-size:10px;color:var(--text-secondary)">Deadline</div>
+          <div style="font-family:var(--font-mono);font-size:11px;color:var(--yellow)">${fmtDeadline(s.deadline)}</div>
+        </div>
+      </div>
+      <div class="tally-row">
+        <div class="tally-label">Buyer (${s.buyerVotes}/5)</div>
+        <div class="tally-bar-bg"><div class="tally-bar-fill buyer" style="width:${s.buyerVotes*20}%"></div></div>
+        <div class="tally-count">${s.buyerVotes}</div>
+      </div>
+      <div class="tally-row">
+        <div class="tally-label">Seller (${s.sellerVotes}/5)</div>
+        <div class="tally-bar-bg"><div class="tally-bar-fill seller" style="width:${s.sellerVotes*20}%"></div></div>
+        <div class="tally-count">${s.sellerVotes}</div>
+      </div>
+      <div class="tally-row">
+        <div class="tally-label">Split (${s.splitVotes}/5)</div>
+        <div class="tally-bar-bg"><div class="tally-bar-fill split" style="width:${s.splitVotes*20}%"></div></div>
+        <div class="tally-count">${s.splitVotes}</div>
+      </div>
+      <div class="divider"></div>
+      <div style="font-family:var(--font-mono);font-size:11px;color:var(--text-secondary);margin-bottom:12px">Cast your vote — requires 3-of-5 majority to finalize</div>
+      <div class="vote-grid">
+        <div class="vote-option buyer" id="vo-buyer-${s.sessionId}" onclick="selectVote('buyer','${s.sessionId}')">
+          <div class="vote-icon">↩</div>
+          <div class="vote-label" style="color:var(--red)">BUYER</div>
+          <div class="vote-desc">Full refund to buyer</div>
+        </div>
+        <div class="vote-option seller" id="vo-seller-${s.sessionId}" onclick="selectVote('seller','${s.sessionId}')">
+          <div class="vote-icon">↪</div>
+          <div class="vote-label" style="color:var(--green)">SELLER</div>
+          <div class="vote-desc">Release funds to seller</div>
+        </div>
+        <div class="vote-option split" id="vo-split-${s.sessionId}" onclick="selectVote('split','${s.sessionId}')">
+          <div class="vote-icon">⚖</div>
+          <div class="vote-label" style="color:var(--btc-orange)">SPLIT 50/50</div>
+          <div class="vote-desc">Equal distribution</div>
+        </div>
+      </div>
+      <button class="btn btn-primary" style="width:100%;margin-top:12px" onclick="castVote('${s.sessionId}')">Submit Vote On-Chain</button>
+    </div>
+  `).join('');
+}
+
+function selectVote(choice, sessionId) {
+  ['buyer','seller','split'].forEach(c => {
+    document.getElementById(`vo-${c}-${sessionId}`)?.classList.remove('selected');
+  });
+  document.getElementById(`vo-${choice}-${sessionId}`)?.classList.add('selected', choice);
+  selectedVote = { choice, sessionId };
+}
+
+async function castVote(sessionId) {
+  if (!selectedVote || selectedVote.sessionId !== sessionId) {
+    toast('error', 'No vote selected', 'Please select BUYER, SELLER, or SPLIT before submitting');
+    return;
+  }
+  runAntiBot('', '', async () => {
+    toast('info', 'Submitting vote...', 'Broadcasting to OP_NET');
+    await sleep(1000);
+    playSound('vote');
+    toast('success', t('voteRecorded'), `Vote: ${selectedVote.choice.toUpperCase()}`);
+    selectedVote = null;
+  });
+}
+
+// ─── Staking ─────────────────────────────────────────────────────────────
+async function loadStaking() {
+  if (!state.wallet.connected) return;
+  renderLeaderboard();
+  renderMyStakerProfile();
+  await loadPools();
+}
+
+function renderMyStakerProfile() {
+  const el = document.getElementById('my-staker-profile');
+  // Mock: current user is not yet staked
+  const myStake = null;
+  if (!myStake) {
+    el.innerHTML = `
+      <div style="text-align:center;padding:20px">
+        <div style="font-family:var(--font-mono);font-size:13px;color:var(--text-secondary);margin-bottom:6px">Not yet registered</div>
+        <div style="font-family:var(--font-mono);font-size:10px;color:var(--text-muted)">Stake ≥ 0.001 tBTC to become an arbitrator</div>
+      </div>
+    `;
+  } else {
+    el.innerHTML = `<div>Profile loaded</div>`;
+  }
+}
+
+function renderLeaderboard() {
+  const arbs = [
+    { address: 'tb1qarb1_0000000000000000000000000000000', stakedAmount: BigInt(5_000_000), reputation: 9500, casesHandled: 48, pendingRewards: BigInt(120_000) },
+    { address: 'tb1qarb2_0000000000000000000000000000000', stakedAmount: BigInt(3_200_000), reputation: 8800, casesHandled: 32, pendingRewards: BigInt(85_000) },
+    { address: 'tb1qarb3_0000000000000000000000000000000', stakedAmount: BigInt(2_000_000), reputation: 7200, casesHandled: 21, pendingRewards: BigInt(44_000) },
+    { address: 'tb1qarb4_0000000000000000000000000000000', stakedAmount: BigInt(1_500_000), reputation: 6100, casesHandled: 14, pendingRewards: BigInt(22_000) },
+    { address: 'tb1qarb5_0000000000000000000000000000000', stakedAmount: BigInt(1_000_000), reputation: 4500, casesHandled:  9, pendingRewards: BigInt(10_000) },
+  ];
+  document.getElementById('leaderboard').innerHTML = arbs.map((a, i) => `
+    <div class="leaderboard-row">
+      <div class="rank-num">#${i+1}</div>
+      <div class="arb-addr">${a.address}</div>
+      <div class="arb-stake">${fmtBTC(a.stakedAmount)} tBTC</div>
+      <div class="arb-rep">
+        <div class="arb-rep-val">${a.reputation}/10000</div>
+        <div class="rep-bar"><div class="rep-fill" style="width:${a.reputation/100}%"></div></div>
+      </div>
+      <div style="font-family:var(--font-mono);font-size:10px;color:var(--text-secondary);width:50px;text-align:right">${a.casesHandled} cases</div>
+    </div>
+  `).join('');
+}
+
+async function doStake() {
+  const amount = parseInt(document.getElementById('stake-amount-input').value);
+  if (!amount || amount < 100000) {
+    toast('error', 'Invalid', t('minStake'));
+    return;
+  }
+  runAntiBot('stake-countdown', 'stake-countdown-fill', async () => {
+    toast('info', 'Staking...', 'Broadcasting stake transaction');
+    await sleep(1100);
+    playSound('complete');
+    toast('success', t('stakeSuccess'), `${amount.toLocaleString()} sat staked`);
+  });
+}
+
+async function doUnstake() {
+  toast('info', 'Checking sessions...', 'Verifying no active arbitration sessions');
+  await sleep(800);
+  toast('success', 'Unstake submitted', 'Funds will be returned after confirmation');
+}
+
+async function claimRewards() {
+  toast('info', 'Claiming...', 'Collecting accumulated rewards');
+  await sleep(900);
+  toast('success', 'Rewards claimed', 'Sent to your wallet');
+}
+
+// ─── Treasury ─────────────────────────────────────────────────────────────
+async function loadTreasury() {
+  await loadPools();
+  renderProtocolParams();
+}
+
+async function loadPools() {
+  await sleep(300);
+  const pools = {
+    treasury:  BigInt(3_840_000 + Math.floor(Math.random()*100_000)),
+    insurance: BigInt(1_536_000 + Math.floor(Math.random()*50_000)),
+    stakers:   BigInt(2_304_000 + Math.floor(Math.random()*80_000)),
+  };
+  state.pools = pools;
+  const setPool = (id, val, satId) => {
+    const el = document.getElementById(id);
+    const se = document.getElementById(satId);
+    if (el) el.textContent = fmtBTC(val) + ' tBTC';
+    if (se) se.textContent = Number(val).toLocaleString() + ' sat';
+  };
+  setPool('treasury-val',  pools.treasury,  'treasury-sat');
+  setPool('insurance-val', pools.insurance, 'insurance-sat');
+  setPool('stakers-val',   pools.stakers,   'stakers-sat');
+}
+
+function renderProtocolParams() {
+  const params = [
+    { key: 'Protocol Fee',         value: '2.00%' },
+    { key: 'Treasury Share',       value: '50%' },
+    { key: 'Staker Share',         value: '30%' },
+    { key: 'Insurance Share',      value: '20%' },
+    { key: 'Min Escrow',           value: '100,000 sat' },
+    { key: 'Min Stake',            value: '100,000 sat' },
+    { key: 'Arbitrators Required', value: '5 (3-of-5 vote)' },
+    { key: 'Dispute Window',       value: '7 days' },
+    { key: 'Seller Timeout',       value: '14 days' },
+    { key: 'Arbitration Timeout',  value: '72 hours' },
+    { key: 'Slash Rate',           value: '10% of stake' },
+    { key: 'Anti-bot Delay',       value: '5 seconds' },
+  ];
+  document.getElementById('protocol-params').innerHTML = params.map(p => `
+    <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)">
+      <div style="font-family:var(--font-mono);font-size:11px;color:var(--text-secondary)">${p.key}</div>
+      <div style="font-family:var(--font-mono);font-size:11px;color:var(--text-primary);font-weight:700">${p.value}</div>
+    </div>
+  `).join('');
+}
+
+// ─── Analytics ────────────────────────────────────────────────────────────
+let volumeChart, statusChart;
+
+async function loadAnalytics() {
+  document.getElementById('an-vol').textContent    = '4,200,000 sat';
+  document.getElementById('an-total').textContent  = '142';
+  document.getElementById('an-success').textContent = '94.3%';
+  document.getElementById('an-avg').textContent    = '18.4h';
+
+  await sleep(200);
+  initCharts();
+  renderTopArbs();
+}
+
+function initCharts() {
+  // Volume chart
+  const vCtx = document.getElementById('volume-chart')?.getContext('2d');
+  if (vCtx && !volumeChart) {
+    volumeChart = new Chart(vCtx, {
+      type: 'line',
+      data: {
+        labels: ['Jan','Feb','Mar','Apr','May','Jun','Jul'],
+        datasets: [{
+          label: 'Volume (sat)',
+          data: [1200000, 2100000, 1800000, 3400000, 2900000, 4200000, 5100000],
+          borderColor: '#F7931A',
+          backgroundColor: 'rgba(247,147,26,0.08)',
+          borderWidth: 2,
+          fill: true,
+          tension: 0.4,
+          pointBackgroundColor: '#F7931A',
+          pointRadius: 3,
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { grid: { color: '#1a2d42' }, ticks: { color: '#7a9ab5', font: { family: 'JetBrains Mono', size: 10 } } },
+          y: { grid: { color: '#1a2d42' }, ticks: { color: '#7a9ab5', font: { family: 'JetBrains Mono', size: 10 } } }
+        }
+      }
+    });
+  }
+
+  // Status chart
+  const sCtx = document.getElementById('status-chart')?.getContext('2d');
+  if (sCtx && !statusChart) {
+    statusChart = new Chart(sCtx, {
+      type: 'doughnut',
+      data: {
+        labels: ['Resolved','In Progress','Disputed','Funded','Created'],
+        datasets: [{
+          data: [89, 23, 8, 14, 8],
+          backgroundColor: ['#F7931A','#00d67e','#ff3d5a','#2196f3','#7a9ab5'],
+          borderWidth: 2,
+          borderColor: '#070e18',
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: {
+          legend: { position: 'right', labels: { color: '#7a9ab5', font: { family: 'JetBrains Mono', size: 10 }, padding: 12 } }
+        },
+        cutout: '65%',
+      }
+    });
+  }
+}
+
+function renderTopArbs() {
+  const arbs = [
+    { address: 'tb1qarb1...0000', cases: 48, winRate: 97, stake: '0.05 tBTC', rep: 9500 },
+    { address: 'tb1qarb2...0000', cases: 32, winRate: 94, stake: '0.032 tBTC', rep: 8800 },
+    { address: 'tb1qarb3...0000', cases: 21, winRate: 90, stake: '0.02 tBTC', rep: 7200 },
+  ];
+  document.getElementById('analytics-top-arbs').innerHTML = `
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px">
+      ${arbs.map((a, i) => `
+        <div style="background:var(--bg-panel);border:1px solid var(--border);border-radius:8px;padding:16px">
+          <div style="font-family:var(--font-mono);font-size:11px;color:var(--btc-orange);margin-bottom:8px">#${i+1} ${a.address}</div>
+          <div style="display:flex;justify-content:space-between;margin-bottom:4px">
+            <span style="font-family:var(--font-mono);font-size:10px;color:var(--text-secondary)">Cases</span>
+            <span style="font-family:var(--font-mono);font-size:10px;color:var(--text-primary)">${a.cases}</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;margin-bottom:4px">
+            <span style="font-family:var(--font-mono);font-size:10px;color:var(--text-secondary)">Win Rate</span>
+            <span style="font-family:var(--font-mono);font-size:10px;color:var(--green)">${a.winRate}%</span>
+          </div>
+          <div style="display:flex;justify-content:space-between">
+            <span style="font-family:var(--font-mono);font-size:10px;color:var(--text-secondary)">Reputation</span>
+            <span style="font-family:var(--font-mono);font-size:10px;color:var(--yellow)">${a.rep}/10000</span>
+          </div>
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
+// ─── Language toggle ──────────────────────────────────────────────────────
+function toggleLang() {
+  state.lang = state.lang === 'en' ? 'uk' : 'en';
+  toast('info', state.lang === 'en' ? 'English' : 'Українська', 'Language switched');
+}
+
+// ─── Toast ────────────────────────────────────────────────────────────────
+function toast(type, title, msg) {
+  const icons = { success: '✓', error: '✕', info: 'ℹ' };
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.innerHTML = `
+    <div class="toast-icon">${icons[type]}</div>
+    <div class="toast-body">
+      <div class="toast-title">${title}</div>
+      <div class="toast-msg">${msg}</div>
+    </div>
+  `;
+  document.getElementById('toasts').appendChild(el);
+  setTimeout(() => el.remove(), 4000);
+}
+
+// ─── Helpers ──────────────────────────────────────────────────────────────
+const sleep    = ms => new Promise(r => setTimeout(r, ms));
+const fmtAddr  = a  => a ? a.slice(0, 8) + '…' + a.slice(-6) : '';
+const fmtBTC   = n  => (Number(n) / 100_000_000).toFixed(4);
+const fmtSat   = n  => (Number(n) / 100_000_000).toFixed(4);
+const fmtDeadline = d => {
+  const diff = d - Date.now();
+  if (diff < 0) return 'EXPIRED';
+  const h = Math.floor(diff / 3600000);
+  const m = Math.floor((diff % 3600000) / 60000);
+  return `${h}h ${m}m remaining`;
+};
+
+// ─── Boot ─────────────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  navigate('dashboard');
+  setTimeout(loadTreasury, 500);
+});
+</script>
+</body>
+</html>
